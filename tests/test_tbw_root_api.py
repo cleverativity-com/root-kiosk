@@ -142,6 +142,11 @@ class TbwRootApiTests(unittest.TestCase):
         self.assertIn("TBW_CONFIG_PATH=/etc/tbw-root-api/config_dosatore.json", service)
         self.assertIn("TBW_LOG_DIR=/var/lib/tbw-root-api/logs", service)
         self.assertIn("ExecStartPre=+/bin/sh -c", service)
+        prestart = next(
+            line for line in service.splitlines() if line.startswith("ExecStartPre=")
+        )
+        self.assertIn("/var/lib/tbw-root-api/logs", prestart)
+        self.assertNotIn("/etc/", prestart)
         self.assertIn("local-fs.target", service)
         hold = (ROOT / "kiosk_skeleton" / "usr" / "bin" / "kiosk-api-hold").read_text(
             encoding="utf-8"
