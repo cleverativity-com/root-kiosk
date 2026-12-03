@@ -139,6 +139,9 @@ class TbwRootApiTests(unittest.TestCase):
         self.assertIn("Restart=always", service)
         self.assertIn("StartLimitIntervalSec=0", service)
         self.assertIn("TBW_ROOT_API_PORT=8765", service)
+        self.assertIn("TBW_CONFIG_PATH=/etc/tbw-root-api/config_dosatore.json", service)
+        self.assertIn("TBW_LOG_DIR=/var/lib/tbw-root-api/logs", service)
+        self.assertIn("ExecStartPre=+/bin/sh -c", service)
         self.assertIn("local-fs.target", service)
         hold = (ROOT / "kiosk_skeleton" / "usr" / "bin" / "kiosk-api-hold").read_text(
             encoding="utf-8"
@@ -175,11 +178,14 @@ class TbwRootApiTests(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertLess(launcher.index("app.env"), launcher.index("/etc/tbw-root-api/.env"))
+        self.assertGreater(launcher.index("TBW_LOG_DIR=/var/lib/tbw-root-api/logs"), launcher.index("/etc/tbw-root-api/.env"))
+        self.assertIn("TBW_CONFIG_PATH=", launcher)
         self.assertIn("import uvicorn, tbw_root_api", launcher)
         self.assertIn("/usr/bin/python3", launcher)
         install = (ROOT / "kiosk_skeleton" / "usr" / "lib" / "tbw" / "install-tbw.sh").read_text(
             encoding="utf-8"
         )
+        self.assertIn("mkdir -p /var/lib/tbw-root-api/logs", install)
         self.assertIn("gpio_env.py --normalize-tree", install)
         self.assertIn("gpio_env.py --write /etc/tbw-root-api/.env", install)
         self.assertIn(".kiosk-revision", install)
@@ -189,6 +195,7 @@ class TbwRootApiTests(unittest.TestCase):
         self.assertIn("prepare-kiosk-app.py", workflow)
         self.assertNotIn("kiosk-build.env", workflow)
         self.assertIn("cursor/kiosk-public-env-9028", workflow)
+        self.assertIn("cursor/kiosk-api-listen-9028", workflow)
         self.assertIn("pngquant-bin: false", workflow)
         self.assertIn("libpng-dev", workflow)
         self.assertIn("ACCLEVERATE_READ_TOKEN is unset.", workflow)

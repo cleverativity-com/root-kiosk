@@ -23,18 +23,32 @@ APP="${TBW_UVICORN_APP:-tbw_root_api.main:app}"
 HOST="${TBW_HOST:-127.0.0.1}"
 PORT="${TBW_PORT:-${TBW_ROOT_API_PORT:-8765}}"
 
+# The published API writes its log file next to the package and reads
+# TBW_CONFIG_PATH (not TBW_CONFIG). /opt/tbw-root-api is root-owned, so those
+# writes raise PermissionError in the lifespan and the process exits before
+# it listens. Restarting the unit then leaves nginx on 502. Force both paths
+# onto locations the tbw user can use, after the env files are sourced.
+export TBW_LOG_DIR=/var/lib/tbw-root-api/logs
+export TBW_CONFIG_PATH="${TBW_CONFIG:-/etc/tbw-root-api/config_dosatore.json}"
+export TBW_LOG_MAX_BYTES="${TBW_LOG_MAX_BYTES:-1048576}"
+export TBW_LOG_BACKUP_COUNT="${TBW_LOG_BACKUP_COUNT:-2}"
+mkdir -p "${TBW_LOG_DIR}" /var/lib/tbw-root-api || true
+
 can_serve() {
 	"$1" -c 'import uvicorn, tbw_root_api' >/dev/null 2>&1
 }
 
+# The copied package sits beside the venv, not inside it. Put it on
+# PYTHONPATH before choosing an interpreter so the venv that has the
+# requirements can import it.
+export PYTHONPATH="/opt/tbw-root-api${PYTHONPATH:+:$PYTHONPATH}"
 # Prefer the image venv when it can import uvicorn. Otherwise use the system
-# interpreter and the package copied to /opt/tbw-root-api. Exiting here is a
-# failure: systemd and kiosk-api-hold start this process again.
+# interpreter. Exiting here is a failure: systemd and kiosk-api-hold start
+# this process again.
 if [ -x /opt/tbw-root-api/venv/bin/python ] && can_serve /opt/tbw-root-api/venv/bin/python; then
 	PY=/opt/tbw-root-api/venv/bin/python
 else
 	PY=/usr/bin/python3
-	export PYTHONPATH="/opt/tbw-root-api${PYTHONPATH:+:$PYTHONPATH}"
 fi
 
 exec "${PY}" -m uvicorn "${APP}" --host "${HOST}" --port "${PORT}"
