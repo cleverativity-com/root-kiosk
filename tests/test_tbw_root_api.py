@@ -196,6 +196,13 @@ class TbwRootApiTests(unittest.TestCase):
         self.assertNotIn("kiosk-build.env", workflow)
         self.assertIn("cursor/kiosk-public-env-9028", workflow)
         self.assertIn("cursor/kiosk-api-listen-9028", workflow)
+        self.assertIn("cursor/kiosk-app-tip-9028", workflow)
+        self.assertIn("refs/heads/main", workflow)
+        self.assertIn("did not record a full git revision.", workflow)
+        self.assertNotIn("fetch --depth 1 origin HEAD", workflow)
+        self.assertFalse(
+            (ROOT / "kiosk_skeleton" / "usr" / "lib" / "tbw" / "DispenserApiConsolePage.vue").exists()
+        )
         self.assertIn("pngquant-bin: false", workflow)
         self.assertIn("libpng-dev", workflow)
         self.assertIn("ACCLEVERATE_READ_TOKEN is unset.", workflow)

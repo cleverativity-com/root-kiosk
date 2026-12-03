@@ -19,7 +19,7 @@ jobs:
   raspberrypi:
     # Image builds that publish run on push. Skip the pull_request image job
     # on these branches so opening the PR does not start a release build.
-    if: github.event_name != 'pull_request' || (github.head_ref != 'cursor/kiosk-gpio-dotenv-256b' && github.head_ref != 'cursor/kiosk-api-stay-up-9028' && github.head_ref != 'cursor/kiosk-public-env-9028' && github.head_ref != 'cursor/kiosk-app-keyboard-9028' && github.head_ref != 'cursor/kiosk-api-listen-9028')
+    if: github.event_name != 'pull_request' || (github.head_ref != 'cursor/kiosk-gpio-dotenv-256b' && github.head_ref != 'cursor/kiosk-api-stay-up-9028' && github.head_ref != 'cursor/kiosk-public-env-9028' && github.head_ref != 'cursor/kiosk-app-keyboard-9028' && github.head_ref != 'cursor/kiosk-api-listen-9028' && github.head_ref != 'cursor/kiosk-app-tip-9028')
     runs-on: [ubuntu-24.04-arm]
 
     steps:
@@ -48,7 +48,9 @@ jobs:
             git -C "${dest}" remote add origin "https://github.com/cleverativity-com/${name}.git"
             git -C "${dest}" config "http.https://github.com/.extraheader" "AUTHORIZATION: basic ${basic}"
             unset basic
-            if ! git -C "${dest}" fetch --depth 1 origin HEAD; then
+            # Live tip of main at build time. A revision recorded by an
+            # earlier image is not reused.
+            if ! git -C "${dest}" fetch --depth 1 origin refs/heads/main; then
               git -C "${dest}" config --unset-all "http.https://github.com/.extraheader" || true
               rm -rf "${dest}"
               return 1
@@ -64,6 +66,11 @@ jobs:
             fi
             local rev subject
             rev="$(git -C "${dest}" rev-parse HEAD)"
+            if ! printf '%s\n' "${rev}" | grep -Eq '^[0-9a-f]{40}$'; then
+              echo "Checkout of ${name} did not record a full git revision."
+              rm -rf "${dest}"
+              return 1
+            fi
             subject="$(git -C "${dest}" log -1 --format=%s)"
             printf '%s\n' "${rev}" > "${dest}/.kiosk-revision"
             printf '%s\n' "${subject}" > "${dest}/.kiosk-subject"
