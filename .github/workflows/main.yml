@@ -19,7 +19,7 @@ jobs:
   raspberrypi:
     # Image builds that publish run on push. Skip the pull_request image job
     # on these branches so opening the PR does not start a release build.
-    if: github.event_name != 'pull_request' || (github.head_ref != 'cursor/kiosk-gpio-dotenv-256b' && github.head_ref != 'cursor/kiosk-api-stay-up-9028' && github.head_ref != 'cursor/kiosk-public-env-9028' && github.head_ref != 'cursor/kiosk-app-keyboard-9028' && github.head_ref != 'cursor/kiosk-api-listen-9028' && github.head_ref != 'cursor/kiosk-app-tip-9028')
+    if: github.event_name != 'pull_request' || (github.head_ref != 'cursor/kiosk-gpio-dotenv-256b' && github.head_ref != 'cursor/kiosk-api-stay-up-9028' && github.head_ref != 'cursor/kiosk-public-env-9028' && github.head_ref != 'cursor/kiosk-app-keyboard-9028' && github.head_ref != 'cursor/kiosk-api-listen-9028' && github.head_ref != 'cursor/kiosk-app-tip-9028' && github.head_ref != 'cursor/kiosk-release-number-9028')
     runs-on: [ubuntu-24.04-arm]
 
     steps:
@@ -48,9 +48,10 @@ jobs:
             git -C "${dest}" remote add origin "https://github.com/cleverativity-com/${name}.git"
             git -C "${dest}" config "http.https://github.com/.extraheader" "AUTHORIZATION: basic ${basic}"
             unset basic
-            # Live tip of main at build time. A revision recorded by an
-            # earlier image is not reused.
-            if ! git -C "${dest}" fetch --depth 1 origin refs/heads/main; then
+            # Live tip of main, with history back to September 2026 so the
+            # kiosk release count is not the short depth-1 fallback.
+            if ! git -C "${dest}" fetch --filter=blob:none --shallow-since=2026-09-01 origin refs/heads/main; then
+              echo "Could not fetch ${name} main history for the kiosk release count."
               git -C "${dest}" config --unset-all "http.https://github.com/.extraheader" || true
               rm -rf "${dest}"
               return 1
@@ -93,9 +94,23 @@ jobs:
           node-version: 22
 
       - name: Build tbw-root-kiosk-app
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           cd third_party/accleverate-v26
+          tags_file="${RUNNER_TEMP}/kiosk-release-tags.txt"
+          gh release list --repo "${GITHUB_REPOSITORY}" --limit 200 --json tagName --jq '.[].tagName' > "${tags_file}"
+          python3 "${GITHUB_WORKSPACE}/kiosk_skeleton/usr/lib/tbw/bump_kiosk_release.py" \
+            apps/tbw-root-kiosk-app/kiosk-releases.json \
+            "${tags_file}"
+          label="$(node scripts/kiosk-release.mjs print | tr -d '\r\n')"
+          if ! printf '%s\n' "${label}" | grep -Eq '^v1\.[0-9]+\.[0-9]+$'; then
+            echo "Kiosk release label was not baked."
+            exit 1
+          fi
+          printf '%s\n' "${label}" > "${GITHUB_WORKSPACE}/kiosk-release-label.txt"
+          echo "kiosk release ${label}"
           export HUSKY=0
           export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
           # Root postinstall links an unrelated package. Drop it so this install
@@ -153,12 +168,14 @@ jobs:
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/cursor/kiosk-gpio-dotenv-256b' || github.ref == 'refs/heads/cursor/kiosk-api-stay-up-9028')
         run: |
           set -euo pipefail
-          short_sha="$(git rev-parse --short=7 HEAD)"
-          stamp="$(date -u +%Y%m%d)"
-          tag="root-kiosk-${stamp}-${short_sha}"
+          label="$(tr -d '\r\n' < kiosk-release-label.txt)"
+          if ! printf '%s\n' "${label}" | grep -Eq '^v1\.[0-9]+\.[0-9]+$'; then
+            echo "Kiosk release label was not baked."
+            exit 1
+          fi
           {
-            echo "tag=${tag}"
-            echo "name=root-kiosk ${stamp} (${short_sha})"
+            echo "tag=${label}"
+            echo "name=${label}"
           } >> "${GITHUB_OUTPUT}"
           ls -lh ./root-kiosk-*.img.xz
 
