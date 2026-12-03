@@ -196,6 +196,13 @@ class TbwRootApiTests(unittest.TestCase):
         self.assertNotIn("kiosk-build.env", workflow)
         self.assertIn("cursor/kiosk-public-env-9028", workflow)
         self.assertIn("cursor/kiosk-api-listen-9028", workflow)
+        self.assertIn("cursor/kiosk-app-tip-9028", workflow)
+        self.assertIn("refs/heads/main", workflow)
+        self.assertIn("did not record a full git revision.", workflow)
+        self.assertNotIn("fetch --depth 1 origin HEAD", workflow)
+        self.assertFalse(
+            (ROOT / "kiosk_skeleton" / "usr" / "lib" / "tbw" / "DispenserApiConsolePage.vue").exists()
+        )
         self.assertIn("pngquant-bin: false", workflow)
         self.assertIn("libpng-dev", workflow)
         self.assertIn("ACCLEVERATE_READ_TOKEN is unset.", workflow)
@@ -321,99 +328,6 @@ const oauthLoading = ref<'google' | 'azure' | null>(null);
         with self.assertRaises(SystemExit) as raised:
             module.add_login_keyboard("<template></template>")
         self.assertIn("staff login page", str(raised.exception))
-
-    def test_maintenance_page_links_a_dispenser_api_console(self) -> None:
-        import importlib.util
-        import tempfile
-
-        page = (
-            ROOT / "kiosk_skeleton" / "usr" / "lib" / "tbw" / "DispenserApiConsolePage.vue"
-        ).read_text(encoding="utf-8")
-        for path in (
-            "/health",
-            "/api/v1/machine/status",
-            "/api/v1/machine/emergency-stop",
-            "/api/v1/dispense",
-            "/api/v1/dispense/{jobId}/status",
-            "/api/v1/pumps/lock",
-            "/api/v1/pumps/unlock",
-            "/api/v1/maintenance/tubes/clean",
-            "/api/v1/maintenance/pumps/start",
-            "/api/v1/maintenance/pumps/stop",
-            "/api/v1/labels/print",
-            "/api/v1/config",
-            "/api/v1/logs",
-            "/api/v1/network/addresses",
-            "/api/v1/network/wifi/status",
-            "/api/v1/network/wifi/networks",
-            "/api/v1/network/wifi/connect",
-        ):
-            self.assertIn(path, page)
-        self.assertEqual(page.count("method: 'GET'"), 8)
-        self.assertEqual(page.count("method: 'POST'"), 9)
-        self.assertEqual(page.count("method: 'PUT'"), 1)
-        self.assertIn('variant="credentials"', page)
-        self.assertIn("KioskQwertyKeyboard", page)
-        self.assertIn("/dispenser-api", page)
-        self.assertNotIn("onboard", page.lower())
-        nginx = (
-            ROOT / "kiosk_skeleton" / "etc" / "nginx" / "sites-enabled" / "default"
-        ).read_text(encoding="utf-8")
-        self.assertLess(nginx.index("location /dispenser-api/"), nginx.index("location / {"))
-        self.assertIn("proxy_pass http://127.0.0.1:8765/;", nginx)
-        self.assertIn("location /api/v1/network {", nginx)
-        self.assertIn("proxy_pass http://127.0.0.1:8766;", nginx)
-        workflow = (ROOT / ".github" / "workflows" / "main.yml").read_text(encoding="utf-8")
-        self.assertIn("cursor/kiosk-api-console-9028", workflow)
-        script = ROOT / "kiosk_skeleton" / "usr" / "lib" / "tbw" / "prepare-kiosk-app.py"
-        spec = importlib.util.spec_from_file_location("prepare_kiosk_app_console", script)
-        module = importlib.util.module_from_spec(spec)
-        assert spec.loader is not None
-        spec.loader.exec_module(module)
-        routes = """
-      {
-        path: 'maintenance',
-        name: 'tbw-kiosk-dispenser-maintenance',
-        meta: { requiresAuth: true },
-        component: () => import('pages/DispenserMaintenancePage.vue'),
-      },
-"""
-        updated_routes = module.insert_api_console_route(routes)
-        self.assertEqual(updated_routes.count("tbw-kiosk-dispenser-api"), 1)
-        self.assertLess(
-            updated_routes.index("maintenance/api"),
-            updated_routes.index("tbw-kiosk-dispenser-maintenance"),
-        )
-        self.assertEqual(module.insert_api_console_route(updated_routes).count("maintenance/api"), 1)
-        maintenance = """<template>
-    <KioskStatusBar :dispenser-name="kioskBinding?.dispenserName ?? null" />
-</template>
-<style scoped>
-.kiosk-maintenance {
-  min-height: 100vh;
-}
-</style>
-"""
-        linked = module.insert_api_console_link(maintenance)
-        self.assertEqual(linked.count("kiosk-maintenance-api-link"), 2)
-        self.assertIn("router.push('/kiosk/maintenance/api')", linked)
-        self.assertEqual(module.insert_api_console_link(linked).count("Dispenser API"), 1)
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            app = root / "apps/tbw-root-kiosk-app/src"
-            (app / "router").mkdir(parents=True)
-            (app / "pages").mkdir()
-            (app / "router" / "routes.ts").write_text(routes, encoding="utf-8")
-            (app / "pages" / "DispenserMaintenancePage.vue").write_text(maintenance, encoding="utf-8")
-            module.add_dispenser_api_console(root)
-            copied = (app / "pages" / "DispenserApiConsolePage.vue").read_text(encoding="utf-8")
-            self.assertIn("KioskQwertyKeyboard", copied)
-            written_routes = (app / "router" / "routes.ts").read_text(encoding="utf-8")
-            written_maintenance = (app / "pages" / "DispenserMaintenancePage.vue").read_text(
-                encoding="utf-8"
-            )
-        self.assertIn("maintenance/api", written_routes)
-        self.assertIn("kiosk-maintenance-api-link", written_maintenance)
 
 
 class DosePulseTests(unittest.TestCase):
