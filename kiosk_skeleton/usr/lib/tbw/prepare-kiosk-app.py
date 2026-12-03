@@ -2,9 +2,9 @@
 """Prepare the checked-out kiosk app before its production build.
 
 Moves the status-bar version label ahead of the other controls, adds the
-app keyboard to the staff login page, adds the maintenance dispenser API
-console, then writes the published kiosk bundle's public client variables
-to `.env.production`. Stdout lists variable names only.
+app keyboard to the staff login page, then writes the published kiosk
+bundle's public client variables to `.env.production`. Stdout lists
+variable names only.
 """
 
 from __future__ import annotations
@@ -265,86 +265,6 @@ def add_login_keyboard(text: str) -> str:
     return updated
 
 
-_ROUTE_ANCHOR = """      {
-        path: 'maintenance',
-        name: 'tbw-kiosk-dispenser-maintenance',
-"""
-
-_ROUTE_WITH_API = """      {
-        path: 'maintenance/api',
-        name: 'tbw-kiosk-dispenser-api',
-        meta: { requiresAuth: true },
-        component: () => import('pages/DispenserApiConsolePage.vue'),
-      },
-""" + _ROUTE_ANCHOR
-
-_STATUS_BAR = '<KioskStatusBar :dispenser-name="kioskBinding?.dispenserName ?? null" />'
-
-_STATUS_BAR_WITH_API = """<KioskStatusBar :dispenser-name="kioskBinding?.dispenserName ?? null" />
-
-    <div class="kiosk-maintenance__api">
-      <button type="button" class="kiosk-maintenance-api-link" @click="router.push('/kiosk/maintenance/api')">
-        Dispenser API
-      </button>
-    </div>"""
-
-_API_LINK_STYLE = """
-.kiosk-maintenance__api {
-  display: flex;
-  justify-content: flex-end;
-  padding: 0.75rem 1rem 0;
-}
-.kiosk-maintenance-api-link {
-  min-height: 2.75rem;
-  padding: 0 1rem;
-  border: 1px solid #7f9b58;
-  border-radius: 8px;
-  background: #fff;
-  color: #3d5228;
-  font: inherit;
-  font-weight: 600;
-}
-"""
-
-CONSOLE_PAGE = Path(__file__).resolve().parent / "DispenserApiConsolePage.vue"
-
-
-def insert_api_console_route(text: str) -> str:
-    if "tbw-kiosk-dispenser-api" in text:
-        return text
-    if text.count(_ROUTE_ANCHOR) != 1:
-        raise SystemExit("kiosk routes have no maintenance page")
-    return text.replace(_ROUTE_ANCHOR, _ROUTE_WITH_API, 1)
-
-
-def insert_api_console_link(text: str) -> str:
-    if "kiosk-maintenance-api-link" in text:
-        return text
-    if text.count(_STATUS_BAR) != 1:
-        raise SystemExit("maintenance page has no status bar")
-    if "</style>" not in text:
-        raise SystemExit("maintenance page has no style block")
-    updated = text.replace(_STATUS_BAR, _STATUS_BAR_WITH_API, 1)
-    return updated.replace("</style>", _API_LINK_STYLE + "</style>", 1)
-
-
-def add_dispenser_api_console(root: Path) -> None:
-    """Copy the try-it page into the app and link it from maintenance."""
-    page = CONSOLE_PAGE.read_text(encoding="utf-8")
-    if "kiosk-api-console" not in page or 'variant="credentials"' not in page:
-        raise SystemExit("dispenser api console page is incomplete")
-    dest = root / "apps/tbw-root-kiosk-app/src/pages/DispenserApiConsolePage.vue"
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(page, encoding="utf-8")
-    routes = root / "apps/tbw-root-kiosk-app/src/router/routes.ts"
-    routes.write_text(insert_api_console_route(routes.read_text(encoding="utf-8")), encoding="utf-8")
-    maintenance = root / "apps/tbw-root-kiosk-app/src/pages/DispenserMaintenancePage.vue"
-    maintenance.write_text(
-        insert_api_console_link(maintenance.read_text(encoding="utf-8")),
-        encoding="utf-8",
-    )
-
-
 def main() -> None:
     root = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
     vue = root / "apps/tbw-root-kiosk-app/src/components/kiosk/KioskStatusBar.vue"
@@ -355,8 +275,6 @@ def main() -> None:
     login = root / "apps/tbw-root-kiosk-app/src/pages/LoginPage.vue"
     login.write_text(add_login_keyboard(login.read_text(encoding="utf-8")), encoding="utf-8")
     print("staff login keyboard: app credentials keyboard")
-    add_dispenser_api_console(root)
-    print("maintenance api console: app keyboard")
     names = write_production_env(root, load_published_env())
     print("public client env: " + ", ".join(names))
 
