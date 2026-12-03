@@ -143,3 +143,12 @@ python3 /usr/lib/tbw/gpio_env.py --normalize /etc/tbw-root-api/app.env --ensure
 chown -R www-data:www-data "${WEB_ROOT}"
 chown root:root /opt/tbw-root-api /usr/bin/tbw-root-api
 chmod 755 /usr/bin/tbw-root-api
+# State dir is a tmpfs owned by tbw at boot. Create the log directory on the
+# underlying mount too, and let tbw rewrite the dispenser calibration file.
+mkdir -p /var/lib/tbw-root-api/logs
+chown -R tbw:tbw /var/lib/tbw-root-api
+chmod 0750 /var/lib/tbw-root-api /var/lib/tbw-root-api/logs
+if [ -f /etc/tbw-root-api/config_dosatore.json ]; then
+	chgrp tbw /etc/tbw-root-api/config_dosatore.json
+	chmod 0664 /etc/tbw-root-api/config_dosatore.json
+fi

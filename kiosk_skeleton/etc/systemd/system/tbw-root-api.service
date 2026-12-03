@@ -24,7 +24,15 @@ Environment=TBW_HARDWARE=gpio
 EnvironmentFile=/etc/tbw-root-api/.env
 Environment=TBW_STATE_DIR=/var/lib/tbw-root-api
 Environment=TBW_CONFIG=/etc/tbw-root-api/config_dosatore.json
+# Published services/tbw-root-api reads this name. The bundled API reads TBW_CONFIG.
+Environment=TBW_CONFIG_PATH=/etc/tbw-root-api/config_dosatore.json
+Environment=TBW_LOG_DIR=/var/lib/tbw-root-api/logs
+Environment=TBW_LOG_MAX_BYTES=1048576
+Environment=TBW_LOG_BACKUP_COUNT=2
 SupplementaryGroups=gpio
+# + runs as root, after local-fs has mounted the state tmpfs. The published
+# API creates the log directory during startup; the tbw user must own it.
+ExecStartPre=+/bin/sh -c 'mkdir -p /var/lib/tbw-root-api/logs && chown tbw:tbw /var/lib/tbw-root-api /var/lib/tbw-root-api/logs && chmod 0750 /var/lib/tbw-root-api /var/lib/tbw-root-api/logs && if [ -f /etc/tbw-root-api/config_dosatore.json ]; then chgrp tbw /etc/tbw-root-api/config_dosatore.json && chmod 0664 /etc/tbw-root-api/config_dosatore.json; fi'
 ExecStart=/usr/bin/tbw-root-api
 Restart=always
 RestartSec=2
