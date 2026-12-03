@@ -76,8 +76,15 @@ fi
 sudo rm "${BUILD_DIR}/boot/firmware/config.txt"
 sudo mv "${BUILD_DIR}/boot/firmware/config-${IMAGE_SUFFIX}.txt" "${BUILD_DIR}/boot/firmware/config.txt"
 
-# Include git repo version info
-echo -n "root-kiosk Raspberry Pi version: " > "${BUILD_DIR}/version-info"
+# Include git repo version info. The kiosk release label is the same
+# string baked into the status bar and used as the GitHub release tag.
+label_file="${SCRIPT_DIR}/kiosk-release-label.txt"
+if [ -f "${label_file}" ]; then
+	echo "kiosk release: $(tr -d '\r\n' < "${label_file}")" > "${BUILD_DIR}/version-info"
+	echo -n "root-kiosk Raspberry Pi version: " >> "${BUILD_DIR}/version-info"
+else
+	echo -n "root-kiosk Raspberry Pi version: " > "${BUILD_DIR}/version-info"
+fi
 git describe --abbrev=4 --dirty --always --tags >> "${BUILD_DIR}/version-info"
 
 # Mount system partitions (from the build host)

@@ -197,7 +197,12 @@ class TbwRootApiTests(unittest.TestCase):
         self.assertIn("cursor/kiosk-public-env-9028", workflow)
         self.assertIn("cursor/kiosk-api-listen-9028", workflow)
         self.assertIn("cursor/kiosk-app-tip-9028", workflow)
+        self.assertIn("cursor/kiosk-release-number-9028", workflow)
         self.assertIn("refs/heads/main", workflow)
+        self.assertIn("shallow-since=2026-09-01", workflow)
+        self.assertIn("bump_kiosk_release.py", workflow)
+        self.assertIn("kiosk-release-label.txt", workflow)
+        self.assertIn('echo "tag=${label}"', workflow)
         self.assertIn("did not record a full git revision.", workflow)
         self.assertNotIn("fetch --depth 1 origin HEAD", workflow)
         self.assertFalse(
@@ -328,6 +333,44 @@ const oauthLoading = ref<'google' | 'azure' | null>(null);
         with self.assertRaises(SystemExit) as raised:
             module.add_login_keyboard("<template></template>")
         self.assertIn("staff login page", str(raised.exception))
+
+
+    def test_each_image_build_raises_the_kiosk_release_number(self) -> None:
+        import importlib.util
+        import json
+        import tempfile
+
+        script = ROOT / "kiosk_skeleton" / "usr" / "lib" / "tbw" / "bump_kiosk_release.py"
+        spec = importlib.util.spec_from_file_location("bump_kiosk_release", script)
+        module = importlib.util.module_from_spec(spec)
+        assert spec.loader is not None
+        spec.loader.exec_module(module)
+        self.assertEqual(module.next_os_image_count([], 0), 1)
+        self.assertEqual(
+            module.next_os_image_count(["root-kiosk-20261203-1fde0c1", "v1.1.20"], 0),
+            2,
+        )
+        self.assertEqual(module.next_os_image_count(["v1.1.20", "v1.2.20"], 2), 3)
+        ledger = {
+            "product": 1,
+            "osImages": [],
+            "uiReleases": ["abc"],
+        }
+        once = module.apply_os_image_count(ledger, 1)
+        self.assertEqual(once["osImages"], ["root-kiosk-1"])
+        self.assertEqual(once["uiReleases"], ["abc"])
+        twice = module.apply_os_image_count(once, 2)
+        self.assertEqual(twice["osImages"], ["root-kiosk-1", "root-kiosk-2"])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "kiosk-releases.json"
+            path.write_text(json.dumps(ledger), encoding="utf-8")
+            tags = Path(tmp) / "tags.txt"
+            tags.write_text("root-kiosk-20261203-1fde0c1\n", encoding="utf-8")
+            self.assertEqual(module.bump_ledger(path, tags.read_text().splitlines()), 1)
+            saved = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(saved["osImages"], ["root-kiosk-1"])
+        self.assertEqual(saved["uiReleases"], ["abc"])
+        self.assertEqual(saved["product"], 1)
 
 
 class DosePulseTests(unittest.TestCase):
