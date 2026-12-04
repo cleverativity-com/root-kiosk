@@ -193,6 +193,8 @@ class TbwRootApiTests(unittest.TestCase):
         self.assertIn("mkdir -p /var/lib/tbw-root-api/logs", install)
         self.assertIn("gpio_env.py --normalize-tree", install)
         self.assertIn("gpio_env.py --write /etc/tbw-root-api/.env", install)
+        self.assertIn("qrcode[pil]", install)
+        self.assertIn("import qrcode", install)
         self.assertIn(".kiosk-revision", install)
         self.assertIn("Refusing the previously published UI.", install)
         workflow = (ROOT / ".github" / "workflows" / "main.yml").read_text(encoding="utf-8")
