@@ -255,9 +255,26 @@ _LOGIN_STYLE = """
 """
 
 
+def _staff_login_fields_present(text: str) -> bool:
+    markers = (
+        'v-model="email"',
+        "t('login.email')",
+        'type="email"',
+        'v-model="password"',
+        "t('login.password')",
+        'type="password"',
+    )
+    return all(text.count(marker) == 1 for marker in markers)
+
+
 def add_login_keyboard(text: str) -> str:
     """Show the app credentials keyboard on the staff login page."""
     if "kiosk-login-keyboard" in text or "StaffCredentialsKeyboard" in text:
+        return text
+    # The page already mounts the credentials keyboard beside the same fields.
+    if "CredentialsKeyboardSheet" in text:
+        if not _staff_login_fields_present(text):
+            raise SystemExit("staff login page has no email and password fields")
         return text
     if text.count(_LOGIN_FIELDS) != 1:
         raise SystemExit("staff login page has no email and password fields")
