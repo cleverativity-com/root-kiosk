@@ -32,7 +32,11 @@ Environment=TBW_LOG_BACKUP_COUNT=2
 SupplementaryGroups=gpio
 # + runs as root, after local-fs has mounted the state tmpfs. The published
 # API creates the log directory during startup; the tbw user must own it.
-ExecStartPre=+/bin/sh -c 'mkdir -p /var/lib/tbw-root-api/logs && chown tbw:tbw /var/lib/tbw-root-api /var/lib/tbw-root-api/logs && chmod 0750 /var/lib/tbw-root-api /var/lib/tbw-root-api/logs && if [ -f /etc/tbw-root-api/config_dosatore.json ]; then chgrp tbw /etc/tbw-root-api/config_dosatore.json && chmod 0664 /etc/tbw-root-api/config_dosatore.json; fi'
+# Leave /etc/tbw-root-api/config_dosatore.json alone. The root filesystem is
+# mounted read-only, so chgrp or chmod there returns EROFS, this command
+# fails, and systemd never starts the process. nginx then returns 502.
+# install-tbw.sh sets that file's group and mode while the image is writable.
+ExecStartPre=+/bin/sh -c 'mkdir -p /var/lib/tbw-root-api/logs && chown tbw:tbw /var/lib/tbw-root-api /var/lib/tbw-root-api/logs && chmod 0750 /var/lib/tbw-root-api /var/lib/tbw-root-api/logs'
 ExecStart=/usr/bin/tbw-root-api
 Restart=always
 RestartSec=2
