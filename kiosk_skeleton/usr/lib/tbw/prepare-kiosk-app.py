@@ -15,6 +15,7 @@ import urllib.request
 from pathlib import Path
 
 VERSION_SPAN = '<span class="kiosk-status-bar__version">{{ releaseLabel }}</span>'
+BOUND_VERSION_SPAN = '<span :class="versionClass">{{ releaseLabel }}</span>'
 ACTIONS_OPEN = '<div class="kiosk-status-bar__actions row items-center">'
 
 # Same published UI earlier images downloaded. Values are read from its
@@ -36,15 +37,24 @@ _ENV_MARKER = "VITE_SUPABASE_URL:"
 _MAX_SCRIPTS = 40
 
 
-def move_version_first(text: str) -> str:
-    if text.count(VERSION_SPAN) != 1:
+def _version_span(text: str) -> str:
+    found = [span for span in (VERSION_SPAN, BOUND_VERSION_SPAN) if text.count(span) == 1]
+    if len(found) != 1:
         raise SystemExit("kiosk status bar version label was not found once")
+    return found[0]
+
+
+def move_version_first(text: str) -> str:
+    span = _version_span(text)
     if text.count(ACTIONS_OPEN) != 1:
         raise SystemExit("kiosk status bar actions group was not found once")
-    without = text.replace(VERSION_SPAN, "", 1)
+    # Current main already renders the label in the pill, ahead of the buttons.
+    if text.index(span) < text.index(ACTIONS_OPEN):
+        return text
+    without = text.replace(span, "", 1)
     without = without.replace("\n\n\n", "\n\n", 1)
     insert_at = without.index(ACTIONS_OPEN) + len(ACTIONS_OPEN)
-    return without[:insert_at] + "\n      " + VERSION_SPAN + without[insert_at:]
+    return without[:insert_at] + "\n      " + span + without[insert_at:]
 
 
 def parse_published_env(source: str) -> dict[str, str]:
@@ -247,7 +257,7 @@ _LOGIN_STYLE = """
 
 def add_login_keyboard(text: str) -> str:
     """Show the app credentials keyboard on the staff login page."""
-    if "kiosk-login-keyboard" in text:
+    if "kiosk-login-keyboard" in text or "StaffCredentialsKeyboard" in text:
         return text
     if text.count(_LOGIN_FIELDS) != 1:
         raise SystemExit("staff login page has no email and password fields")
@@ -269,7 +279,8 @@ def main() -> None:
     root = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
     vue = root / "apps/tbw-root-kiosk-app/src/components/kiosk/KioskStatusBar.vue"
     updated = move_version_first(vue.read_text(encoding="utf-8"))
-    if updated.index(VERSION_SPAN) > updated.index("onChangeDispenser"):
+    span = _version_span(updated)
+    if updated.index(span) > updated.index("onChangeDispenser"):
         raise SystemExit("version label is still after Change dispenser")
     vue.write_text(updated, encoding="utf-8")
     login = root / "apps/tbw-root-kiosk-app/src/pages/LoginPage.vue"

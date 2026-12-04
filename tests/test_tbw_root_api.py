@@ -256,6 +256,38 @@ class TbwRootApiTests(unittest.TestCase):
         self.assertLess(version_at, updated.index("kiosk-status-bar__settings"))
         self.assertEqual(updated.count("kiosk-status-bar__version"), 1)
 
+    def test_bound_version_label_already_ahead_of_the_controls_stays(self) -> None:
+        import importlib.util
+
+        script = ROOT / "kiosk_skeleton" / "usr" / "lib" / "tbw" / "prepare-kiosk-app.py"
+        spec = importlib.util.spec_from_file_location("prepare_kiosk_app_bound", script)
+        module = importlib.util.module_from_spec(spec)
+        assert spec.loader is not None
+        spec.loader.exec_module(module)
+        source = """
+      <span :class="versionClass">{{ releaseLabel }}</span>
+    </div>
+    <div class="kiosk-status-bar__actions row items-center">
+      <button type="button" @click="onChangeDispenser">
+"""
+        updated = module.move_version_first(source)
+        self.assertEqual(updated, source)
+        self.assertLess(updated.index(module.BOUND_VERSION_SPAN), updated.index("onChangeDispenser"))
+
+    def test_staff_login_keeps_an_existing_credentials_keyboard(self) -> None:
+        import importlib.util
+
+        script = ROOT / "kiosk_skeleton" / "usr" / "lib" / "tbw" / "prepare-kiosk-app.py"
+        spec = importlib.util.spec_from_file_location("prepare_kiosk_app_existing_login", script)
+        module = importlib.util.module_from_spec(spec)
+        assert spec.loader is not None
+        spec.loader.exec_module(module)
+        source = (
+            '<PulseTextField v-model="email" :input-props="emailInputProps" />\n'
+            "<StaffCredentialsKeyboard v-model=\"activeValue\" variant=\"credentials\" />\n"
+        )
+        self.assertEqual(module.add_login_keyboard(source), source)
+
     def test_published_env_writes_every_public_name_and_refuses_a_gap(self) -> None:
         import importlib.util
         import tempfile
