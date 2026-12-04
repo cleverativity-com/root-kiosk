@@ -19,7 +19,9 @@ jobs:
       - name: Install test dependencies
         run: |
           python3 -m venv .venv
-          .venv/bin/pip install fastapi 'uvicorn>=0.32' httpx pydantic
+          # FastAPI 0.165 calls opentelemetry get_logger with positional
+          # arguments. 1.46 made those keyword-only and breaks TestClient.
+          .venv/bin/pip install fastapi 'uvicorn>=0.32' httpx pydantic 'opentelemetry-api>=1.44,<1.46'
 
       - name: Run unit tests
         run: .venv/bin/python -m unittest discover -s tests -v
