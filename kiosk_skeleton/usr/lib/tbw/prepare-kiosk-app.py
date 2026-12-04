@@ -255,16 +255,22 @@ _LOGIN_STYLE = """
 """
 
 
+def _pulse_text_field(text: str, model: str, field_type: str) -> bool:
+    """True when one PulseTextField binds that model and input type."""
+    for match in re.finditer(r"<PulseTextField\b[\s\S]*?/>", text):
+        block = match.group(0)
+        if f'v-model="{model}"' in block and f'type="{field_type}"' in block:
+            return True
+    return False
+
+
 def _staff_login_fields_present(text: str) -> bool:
-    markers = (
-        'v-model="email"',
-        "t('login.email')",
-        'type="email"',
-        'v-model="password"',
-        "t('login.password')",
-        'type="password"',
+    # The email and password labels are also used on the keyboard, so the
+    # translation keys may appear more than once. The fields themselves are
+    # the PulseTextField bindings.
+    return _pulse_text_field(text, "email", "email") and _pulse_text_field(
+        text, "password", "password"
     )
-    return all(text.count(marker) == 1 for marker in markers)
 
 
 def add_login_keyboard(text: str) -> str:

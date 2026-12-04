@@ -315,10 +315,20 @@ class TbwRootApiTests(unittest.TestCase):
         v-model:open="keyboardOpen"
         v-model:value="activeValue"
       />
+      <script setup lang="ts">
+      const activeFieldLabel = computed(() =>
+        activeField.value === 'email' ? t('login.email') : t('login.password'),
+      );
+      </script>
 """
         self.assertEqual(module.add_login_keyboard(source), source)
+        labels_only = (
+            "<CredentialsKeyboardSheet />\n"
+            "t('login.email')\n"
+            "t('login.password')\n"
+        )
         with self.assertRaises(SystemExit) as raised:
-            module.add_login_keyboard("<CredentialsKeyboardSheet />")
+            module.add_login_keyboard(labels_only)
         self.assertIn("email and password", str(raised.exception))
 
     def test_published_env_writes_every_public_name_and_refuses_a_gap(self) -> None:
