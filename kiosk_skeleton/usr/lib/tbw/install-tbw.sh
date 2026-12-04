@@ -53,8 +53,13 @@ install_upstream_api() {
 	# The service entry point matches the published API package name.
 	printf 'TBW_UVICORN_APP=%s\n' "tbw_root_api.main:app" > /etc/tbw-root-api/app.env
 	# The venv does not see the system gpiozero package. The copy-only layout has no venv.
+	# Upstream requirements.txt leaves qrcode commented out. Label printing does
+	# `import qrcode` and then draws the bitmap with the Pillow backend. Without
+	# that extra the process logs "qrcode is not installed" and skips the QR.
+	# Install it here, while the image is built: the root filesystem is read-only
+	# at runtime, so the Pi cannot pip install later.
 	if [ -x /opt/tbw-root-api/venv/bin/pip ]; then
-		/opt/tbw-root-api/venv/bin/pip install --no-cache-dir gpiozero uvicorn
+		/opt/tbw-root-api/venv/bin/pip install --no-cache-dir gpiozero uvicorn 'qrcode[pil]'
 	fi
 	python3 /usr/lib/tbw/gpio_env.py --normalize-tree /opt/tbw-root-api
 	return 0
