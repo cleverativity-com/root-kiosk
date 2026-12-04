@@ -290,6 +290,37 @@ class TbwRootApiTests(unittest.TestCase):
         )
         self.assertEqual(module.add_login_keyboard(source), source)
 
+    def test_credentials_keyboard_sheet_keeps_the_email_and_password_fields(self) -> None:
+        import importlib.util
+
+        script = ROOT / "kiosk_skeleton" / "usr" / "lib" / "tbw" / "prepare-kiosk-app.py"
+        spec = importlib.util.spec_from_file_location("prepare_kiosk_app_sheet", script)
+        module = importlib.util.module_from_spec(spec)
+        assert spec.loader is not None
+        spec.loader.exec_module(module)
+        source = """
+      <PulseTextField
+        v-model="email"
+        :label="t('login.email')"
+        type="email"
+        :input-props="emailInputProps"
+      />
+      <PulseTextField
+        v-model="password"
+        :label="t('login.password')"
+        type="password"
+        :input-props="passwordInputProps"
+      />
+      <CredentialsKeyboardSheet
+        v-model:open="keyboardOpen"
+        v-model:value="activeValue"
+      />
+"""
+        self.assertEqual(module.add_login_keyboard(source), source)
+        with self.assertRaises(SystemExit) as raised:
+            module.add_login_keyboard("<CredentialsKeyboardSheet />")
+        self.assertIn("email and password", str(raised.exception))
+
     def test_published_env_writes_every_public_name_and_refuses_a_gap(self) -> None:
         import importlib.util
         import tempfile
