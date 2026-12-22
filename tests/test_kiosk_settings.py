@@ -101,6 +101,20 @@ class KioskSettingsTests(unittest.TestCase):
         (STATE / "network.json").write_text("{")
         self.assertIsNone(read_json("network.json"))
 
+    def test_write_locks_when_append_open_is_denied(self) -> None:
+        lock = Path(os.environ["KIOSK_STATE_LOCK"])
+        lock.write_text("")
+        real_open = Path.open
+
+        def guarded(self: Path, mode: str = "r", *args: object, **kwargs: object):
+            if self == lock and mode == "a":
+                raise PermissionError(13, "Permission denied", str(self))
+            return real_open(self, mode, *args, **kwargs)
+
+        with patch.object(Path, "open", guarded):
+            write_json("dispenser.json", {"dispenserId": "LOCK"})
+        self.assertEqual(read_json("dispenser.json"), {"dispenserId": "LOCK"})
+
     def test_write_remounts_boot_partition(self) -> None:
         os.environ["KIOSK_REMOUNT"] = "1"
         try:

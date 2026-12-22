@@ -59,11 +59,21 @@ def _remount_readonly() -> None:
         return
 
 
+def _open_lock(path: Path):
+    try:
+        return path.open("a")
+    except PermissionError:
+        # /tmp is sticky and the image sets fs.protected_regular=2. The hardware
+        # API runs as tbw and creates this lock when it seeds calibration. Root
+        # then cannot open that file for append, but flock only needs a descriptor.
+        return path.open("r")
+
+
 @contextmanager
 def _locked() -> Iterator[None]:
     path = _lock_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a") as handle:
+    with _open_lock(path) as handle:
         fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
         try:
             yield
