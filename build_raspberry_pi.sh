@@ -41,14 +41,11 @@ mv raspios.img raspikiosk.img
 truncate -s +3G raspikiosk.img
 echo ", +" | sfdisk -N2 ./raspikiosk.img
 
-# Setup loop device for Raspberry Pi image (with partition scanning)
-sudo losetup -P /dev/loop0 raspikiosk.img
-
-# Resize partition
-sudo resize2fs /dev/loop0p2
-
-# Manually set PARTUUID to 0x23421312
-sudo fdisk /dev/loop0 <<EOF > /dev/null
+# Set PARTUUID on the image file. The Pi mounts by PARTUUID=23421312-01
+# and PARTUUID=23421312-02. Doing this after losetup makes fdisk ask the
+# kernel to rescan the loop device, and that rescan returns EBUSY while a
+# partition is still open.
+sudo fdisk ./raspikiosk.img <<EOF > /dev/null
 p
 x
 i
@@ -57,6 +54,12 @@ r
 p
 w
 EOF
+
+# Setup loop device for Raspberry Pi image (with partition scanning)
+sudo losetup -P /dev/loop0 raspikiosk.img
+
+# Resize partition
+sudo resize2fs /dev/loop0p2
 
 # Mount partitions
 sudo mount /dev/loop0p2 "${BUILD_DIR}"
